@@ -1,23 +1,55 @@
-name: Check & fix styling
+name: PHP CS Fixer
 
-on: [push]
+on:
+  push:
+    branches: [ main, master, develop ]
+    paths:
+      - '**.php'
+      - '.php-cs-fixer.dist.php'
+      - '.php_cs.dist'
+  pull_request:
+    branches: [ main, master, develop ]
+    paths:
+      - '**.php'
+      - '.php-cs-fixer.dist.php'
+      - '.php_cs.dist'
 
 jobs:
   php-cs-fixer:
     runs-on: ubuntu-latest
+    name: Code Style Check
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v3
         with:
           ref: ${{ github.head_ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.0'
+          extensions: mbstring
+          coverage: none
+
+      - name: Cache composer dependencies
+        uses: actions/cache@v3
+        with:
+          path: vendor
+          key: composer-cs-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-cs-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
 
       - name: Run PHP CS Fixer
-        uses: docker://oskarstark/php-cs-fixer-ga
-        with:
-          args: --config=.php_cs.dist --allow-risky=yes
+        run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php --allow-risky=yes --dry-run --diff
 
       - name: Commit changes
+        if: github.event_name == 'push'
         uses: stefanzweifel/git-auto-commit-action@v4
         with:
-          commit_message: Fix styling
+          commit_message: "style: fix code style with PHP CS Fixer"
+          commit_options: '--no-verify'
