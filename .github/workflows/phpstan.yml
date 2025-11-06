@@ -1,0 +1,45 @@
+name: PHPStan
+
+on:
+  push:
+    branches: [ main, master, develop ]
+    paths:
+      - '**.php'
+      - 'phpstan.neon.dist'
+      - 'phpstan.neon'
+  pull_request:
+    branches: [ main, master, develop ]
+    paths:
+      - '**.php'
+      - 'phpstan.neon.dist'
+      - 'phpstan.neon'
+
+jobs:
+  phpstan:
+    name: PHPStan Analysis
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.0'
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick
+          coverage: none
+
+      - name: Cache composer dependencies
+        uses: actions/cache@v3
+        with:
+          path: vendor
+          key: composer-phpstan-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-phpstan-
+
+      - name: Install composer dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run PHPStan
+        run: vendor/bin/phpstan analyse --memory-limit=2G --error-format=github
